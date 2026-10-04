@@ -1,0 +1,16 @@
+.gradle/
+**/.gradle/
+**/build/
+build/
+*.apk
+*.aab
+local.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.log
+.DS_Store
+__MACOSX/
+.idea/
+*.iml
