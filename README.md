@@ -1,20 +1,54 @@
 # Driving Companion
 
-A solo, spare-time mobile project for a driving-focused dashboard. It brings together music, supplemental vehicle telemetry and a vehicle-health view designed to explain what the data can and cannot tell you.
+**Solo project · Android prototype in development**
 
-**Status: in development.** The Android prototype is built in Kotlin and Jetpack Compose. Its `demo` variant uses simulated data. The `real` variant contains experimental integrations; physical OBD hardware and real-world driving are not validated. The iOS side currently contains a Swift core package, not a shipping iOS app.
+A mobile dashboard that brings music, an audio spectrum and supplemental vehicle telemetry into one driving-focused interface.
 
-### Start here
+[Preview](#preview) · [Try the Android prototype](#try-the-android-prototype) · [Project layout](#project-layout) · [Português](#português)
 
-- [Android prototype and setup](android-app/README.md)
-- [Implementation status and validation limits](IMPLEMENTATION_PROGRESS.md)
-- [Architecture and product decisions](DECISIONS.md)
+## Preview
+
+**Home · Audio spectrum, playback and vehicle indicators**
+
+<img src="docs/home-preview.jpg" alt="Driving Companion Home showing an audio spectrum, music controls and three vehicle indicators" width="300">
+
+*Development build preview. Features shown may differ from the checked-in demo.*
+
+**Performance · Five-gauge landscape layout**
+
+<img src="evidence/2026-10-01/poco-five-landscape-boost-v019.png" alt="Landscape performance dashboard with five gauges showing simulated OBD readings" width="900">
+
+*Simulated OBD readings over USB, not measurements from a vehicle.*
+
+## Try the Android prototype
+
+- **Android:** Kotlin and Jetpack Compose. Start with the `demo` variant for simulated data without a vehicle.
+- **Experimental:** the `real` variant has been exercised with a simulated protocol; physical OBD hardware and on-road use have not been validated.
+- **iOS:** Swift core package only. No iOS app or public release yet.
+
+See [Android setup](android-app/README.md), [build and test commands](MANUTENCAO.md) and the [implementation status](IMPLEMENTATION_PROGRESS.md).
+
+## Project layout
+
+| Area | What it contains |
+| --- | --- |
+| [android-app/](android-app/) | Android prototype and demo/experimental variants |
+| [ios-app/](ios-app/) | Swift core package |
+| [phases/](phases/) · [DECISIONS.md](DECISIONS.md) | Product specs and architecture decisions |
+| [evidence/](evidence/) | Technical validation records, separate from the gallery |
 
 ## Português
 
-Projeto solo desenvolvido nas horas livres: um painel para direção que reúne música, telemetria complementar e uma visão de saúde do veículo que explica os limites das leituras.
+**Projeto solo desenvolvido nas horas livres.** O Driving Companion reúne música, espectro de áudio e telemetria complementar em uma interface voltada à direção.
 
-**Status: em desenvolvimento.** O protótipo Android usa Kotlin e Jetpack Compose. A variante `demo` usa dados simulados; a `real` tem integrações experimentais, sem validação com hardware OBD físico ou em direção real. No iOS, há um pacote Swift de domínio, ainda sem aplicativo pronto.
+A primeira imagem mostra a **Home** de uma build de desenvolvimento. A segunda mostra o painel de **Performance em paisagem**, com leituras OBD simuladas via USB. Elas não representam medições de um veículo.
+
+O protótipo Android usa Kotlin e Jetpack Compose. Comece pela variante `demo`, com dados simulados. A variante `real` é experimental e ainda não foi validada com adaptador OBD físico ou em direção real. No iOS, há apenas o núcleo Swift.
+
+[Configuração do Android](android-app/README.md) · [Compilação e testes](MANUTENCAO.md) · [Estado da implementação](IMPLEMENTATION_PROGRESS.md)
+
+<details>
+<summary>Índice técnico completo e documentação anterior</summary>
 
 ## Comece aqui
 
@@ -59,3 +93,5 @@ DECISIONS governa a documentação derivada e o código. A constituição da Fas
 Os diretórios `docs/`, `specs/`, `adr/`, `phases/01-Foundation/` e `phases/02-Domain-Architecture/` contêm versões anteriores, marcadas como legado não revalidado. Não usar seus antigos rótulos de aprovação, requisitos ou escolhas como fonte normativa.
 
 Os novos documentos ficam nos diretórios numerados indicados no plano.
+
+</details>
