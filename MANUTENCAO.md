@@ -1,6 +1,15 @@
 # Manutenção e operação
 
-## Incremento atual — 0.1.9
+## Desenvolvimento após 0.1.9
+
+O Gradle da base declara 0.1.10-prototype (11). A instalação 0.1.9 no POCO é uma evidência histórica separada. Para reproduzir os checks, consulte [Android](android-app/README.md), [Swift](ios-app/README.md) e [workflow](.github/workflows/native.yml).
+
+- Android consulta apenas a lista fechada do cliente ELM após o handshake. Novos PIDs exigem atualização da lista e teste. A descoberta agendada retenta páginas ausentes depois de pelo menos 2,5 / 5 / 10 / 15 s, com nova tentativa na próxima oportunidade do polling e teto provisório de 15 s para a espera programada. Recomeça o intervalo ao avançar de página e abandona o cache ao substituir a conexão. Política provisória de bancada.
+- Simulador Android identifica origem direta e derivada por amostra. Uma leitura vencida perde o valor visível. Logs e ensaios de CI não coletam telemetria física.
+- O job Android usa o wrapper validado, executa o script de verificação, verifica a ausência de INTERNET no APK realRelease e roda a classe de integração TCP separadamente em realDebug. As contagens por variante anteriores à rodada TCP incluem skips opt-in. O gateway reservado à porta 35000 continua fora da CI.
+- O job preview usa o servidor em loopback e Chrome headless. A cobertura do script atual é o painel Performance simulado. Ao rodar localmente, use um checkout descartável para não sobrescrever a captura versionada `web-preview/performance-final.png`.
+
+## Histórico — 0.1.9
 
 Estado de instalação/evidências: `IMPLEMENTATION_PROGRESS.md`. Registros 0.1.4–0.1.6 abaixo são históricos, não descrevem a versão corrente.
 
