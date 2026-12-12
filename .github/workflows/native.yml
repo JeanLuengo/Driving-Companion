@@ -42,7 +42,9 @@ jobs:
         run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
       - name: Install Android SDK components
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$manager" --list | grep -E 'platforms;android-37|build-tools;36\.0\.0'
+          "$manager" "platforms;android-37.0" "build-tools;36.0.0"
       - run: ./scripts/verify-android.sh
       - working-directory: android-app
         run: ./gradlew assembleRealRelease --console=plain
