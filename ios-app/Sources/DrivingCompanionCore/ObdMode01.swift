@@ -11,7 +11,7 @@ public enum Mode01Response: Equatable, Sendable {
 /// Parses ELM327 Mode 01 replies when echo and headers are disabled.
 public enum ObdMode01 {
     public static func parse(pid: Int, dataBytes: Int, response: String) -> Mode01Response {
-        precondition((0...255).contains(pid) && (1...4).contains(dataBytes))
+        guard (0...255).contains(pid), (1...4).contains(dataBytes) else { return .invalid }
 
         let lines = response.components(separatedBy: .newlines)
             .map { $0.filter { !$0.isWhitespace }.uppercased() }
@@ -27,6 +27,7 @@ public enum ObdMode01 {
             return lines.contains("NODATA") ? .noData : .invalid
         }
 
+        guard !lines.contains("NODATA") else { return .invalid }
         let expectedLength = prefix.count + 2 * dataBytes
         guard matching.allSatisfy({ $0.count == expectedLength && $0.allSatisfy(\.isHexDigit) }) else {
             return .invalid
@@ -64,24 +65,43 @@ public enum ObdMode01 {
     /// Decodes standardized quantities used by the prototype.
     /// PID 42 is control-module voltage, not battery state of charge.
     public static func decode(pid: Int, response: String) -> Double? {
-        let width: Int
-        switch pid {
-        case 0x0C, 0x42: width = 2
-        case 0x05, 0x0B, 0x0D, 0x2F, 0x33, 0x46, 0x5C: width = 1
-        default: return nil
-        }
-        guard case .data(let bytes) = parse(pid: pid, dataBytes: width, response: response) else {
+        guard let signal = Mode01Signal(rawValue: pid),
+              case .data(let bytes) = parse(pid: pid, dataBytes: signal.width, response: response) else {
             return nil
         }
+        return signal.decode(bytes)
+    }
+}
+
+enum Mode01Signal: Int, CaseIterable {
+    case coolant = 0x05, map = 0x0B, rpm = 0x0C, speed = 0x0D, fuel = 0x2F
+    case barometer = 0x33, voltage = 0x42, ambient = 0x46, oil = 0x5C
+
+    var signal: VehicleSignal {
+        switch self {
+        case .coolant: .coolantTemperatureC
+        case .map: .mapKpa
+        case .rpm: .rpm
+        case .speed: .speedKmh
+        case .fuel: .fuelLevelPercent
+        case .barometer: .barometricPressureKpa
+        case .voltage: .batteryVoltageV
+        case .ambient: .ambientTemperatureC
+        case .oil: .oilTemperatureC
+        }
+    }
+
+    var width: Int { self == .rpm || self == .voltage ? 2 : 1 }
+
+    func decode(_ bytes: [UInt8]) -> Double? {
+        guard bytes.count == width else { return nil }
         let a = Double(bytes[0])
-        switch pid {
-        case 0x0C: return (a * 256 + Double(bytes[1])) / 4 // RPM
-        case 0x42: return (a * 256 + Double(bytes[1])) / 1000 // control-module voltage
-        case 0x0D: return a // speed in km/h
-        case 0x2F: return a * 100 / 255 // fuel level in percent
-        case 0x05, 0x46, 0x5C: return a - 40 // coolant/ambient/oil temperature in °C
-        case 0x0B, 0x33: return a // manifold/barometric pressure in kPa
-        default: return nil
+        switch self {
+        case .rpm: return (a * 256 + Double(bytes[1])) / 4
+        case .voltage: return (a * 256 + Double(bytes[1])) / 1000
+        case .speed, .map, .barometer: return a
+        case .fuel: return a * 100 / 255
+        case .coolant, .ambient, .oil: return a - 40
         }
     }
 }
