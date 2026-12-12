@@ -22,7 +22,8 @@ data class Mode01Catalog(val pages: Map<Int, Set<Int>>) {
 class ObdTelemetrySampler(
     private val client: Elm327Client,
     private val elapsedRealtimeMs: () -> Long,
-    private val epochMs: () -> Long
+    private val epochMs: () -> Long,
+    private val simulated: Boolean = false
 ) {
     private val cachedReadings = mutableMapOf<VehicleSignal, QualifiedReading>()
 
@@ -78,7 +79,8 @@ class ObdTelemetrySampler(
                     is Mode01Response.Data -> {
                         val value = ObdMode01.decode(spec.pid, response)
                         if (value == null) QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.INVALID)
-                        else QualifiedReading.Measured(spec.signal, value, elapsedRealtimeMs(), epochMs(), TelemetrySource.OBD)
+                        else QualifiedReading.Measured(spec.signal, value, elapsedRealtimeMs(), epochMs(),
+                            if (simulated) TelemetrySource.SIMULATOR else TelemetrySource.OBD)
                     }
                     Mode01Response.NoData -> QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.NO_SAMPLE)
                     Mode01Response.Invalid -> QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.INVALID)
@@ -95,7 +97,8 @@ class ObdTelemetrySampler(
             val oldest = if (map.observedAtElapsedRealtimeMs <= ambient.observedAtElapsedRealtimeMs) map else ambient
             return QualifiedReading.Measured(
                 VehicleSignal.BOOST_BAR, (map.value - ambient.value) / 100.0,
-                oldest.observedAtElapsedRealtimeMs, oldest.observedAtEpochMs, TelemetrySource.OBD_DERIVED
+                oldest.observedAtElapsedRealtimeMs, oldest.observedAtEpochMs,
+                if (simulated) TelemetrySource.SIMULATOR_DERIVED else TelemetrySource.OBD_DERIVED
             )
         }
         val reasons = listOfNotNull(

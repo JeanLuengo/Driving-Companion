@@ -17,7 +17,7 @@ class LocalObdSimulatorGatewayIntegrationTest {
         val connected = result as ObdConnectResult.Connected
         try {
             assertTrue(connected.identity.reportedVersion.startsWith("ELM327"))
-            val sampler = ObdTelemetrySampler(connected.client, { 1_000L }, { 1_000L })
+            val sampler = ObdTelemetrySampler(connected.client, { 1_000L }, { 1_000L }, simulated = true)
             val catalog = sampler.discover()
             assertEquals(PidSupport.SUPPORTED, catalog.support(0x0B))
             assertTrue(sampler.readOnce(catalog).readings[VehicleSignal.MAP_KPA] is QualifiedReading.Measured)

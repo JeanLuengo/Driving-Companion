@@ -16,6 +16,28 @@ class ObdTelemetrySamplerTest {
         override fun close() = Unit
     }
 
+    @Test fun `simulator provenance survives derivation caching and presentation`() = runBlocking {
+        val transport = FakeTransport(mapOf("010B" to "410B78", "0133" to "413364"))
+        val catalog = Mode01Catalog(mapOf(0 to setOf(0x0B, 0x20), 0x20 to setOf(0x33)))
+        val sampler = ObdTelemetrySampler(Elm327Client(transport), { 1L }, { 2L }, simulated = true)
+        val schedule = ObdPollingSchedule()
+        val once = sampler.readOnce(catalog)
+        val first = sampler.readScheduled(catalog, schedule)
+        val cached = sampler.readScheduled(catalog, schedule)
+        assertEquals(4, transport.commands.size)
+        for (snapshot in listOf(once, first, cached)) {
+            val map = snapshot.readings[VehicleSignal.MAP_KPA] as QualifiedReading.Measured
+            assertEquals(TelemetrySource.SIMULATOR, map.source)
+            val boost = snapshot.readings[VehicleSignal.BOOST_BAR] as QualifiedReading.Measured
+            assertEquals(TelemetrySource.SIMULATOR_DERIVED, boost.source)
+            val home = HomeState.fromTelemetry(snapshot, 1, 0, Capability.Unavailable,
+                Capability.Unavailable, MediaState(null, null))
+            assertEquals("Calculado via simulador", home.gauges.first().status)
+            assertEquals("Calculado via simulador", PerformanceState.fromTelemetry(snapshot, 1, 0).boost.status)
+            assertEquals("Leitura antiga", PerformanceState.fromTelemetry(snapshot, 2, 0).boost.status)
+        }
+    }
+
     @Test fun `discovers extension pages and samples only supported PIDs`() = runBlocking {
         val transport = FakeTransport(mapOf(
             "0100" to "410008300001", // 05, 0B, 0C, 20

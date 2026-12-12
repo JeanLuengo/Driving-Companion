@@ -67,6 +67,8 @@ data class PerformanceState(
                 format(reading.value, signal.unit, decimals),
                 when (reading.source) {
                     TelemetrySource.DEMO -> "Simulado"
+                    TelemetrySource.SIMULATOR -> "Simulador OBD"
+                    TelemetrySource.SIMULATOR_DERIVED -> "Calculado via simulador"
                     TelemetrySource.OBD_DERIVED -> "Calculado via OBD"
                     TelemetrySource.OBD -> if (signal == VehicleSignal.BATTERY_VOLTAGE_V) "Tensão ECU via OBD" else "Via OBD"
                 },
