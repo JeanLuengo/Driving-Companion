@@ -67,7 +67,7 @@ public enum ObdMode01 {
         let width: Int
         switch pid {
         case 0x0C, 0x42: width = 2
-        case 0x05, 0x0B, 0x33, 0x5C: width = 1
+        case 0x05, 0x0B, 0x0D, 0x2F, 0x33, 0x46, 0x5C: width = 1
         default: return nil
         }
         guard case .data(let bytes) = parse(pid: pid, dataBytes: width, response: response) else {
@@ -77,7 +77,9 @@ public enum ObdMode01 {
         switch pid {
         case 0x0C: return (a * 256 + Double(bytes[1])) / 4 // RPM
         case 0x42: return (a * 256 + Double(bytes[1])) / 1000 // control-module voltage
-        case 0x05, 0x5C: return a - 40 // coolant/oil temperature in °C
+        case 0x0D: return a // speed in km/h
+        case 0x2F: return a * 100 / 255 // fuel level in percent
+        case 0x05, 0x46, 0x5C: return a - 40 // coolant/ambient/oil temperature in °C
         case 0x0B, 0x33: return a // manifold/barometric pressure in kPa
         default: return nil
         }

@@ -1,10 +1,13 @@
 public enum VehicleSignal: Hashable, Sendable {
+    case speedKmh, fuelLevelPercent, ambientTemperatureC
     case boostBar, oilTemperatureC, batteryVoltageV, rpm, coolantTemperatureC, mapKpa, barometricPressureKpa
 
     public var unit: String {
         switch self {
         case .boostBar: "bar"
-        case .oilTemperatureC, .coolantTemperatureC: "°C"
+        case .speedKmh: "km/h"
+        case .fuelLevelPercent: "%"
+        case .oilTemperatureC, .coolantTemperatureC, .ambientTemperatureC: "°C"
         case .batteryVoltageV: "V"
         case .rpm: "rpm"
         case .mapKpa, .barometricPressureKpa: "kPa"
