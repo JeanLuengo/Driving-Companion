@@ -179,14 +179,13 @@ class AndroidObdConnectionController(context: Context, private val scope: Corout
     private suspend fun pollTelemetry(client: Elm327Client, ownJob: Job?, simulated: Boolean) {
         val sampler = ObdTelemetrySampler(client, SystemClock::elapsedRealtime, System::currentTimeMillis, simulated)
         val schedule = ObdPollingSchedule()
-        var catalog = sampler.discover()
         while (currentCoroutineContext().isActive) {
+            val catalog = sampler.scheduledCatalog()
             if (catalog.pages.isEmpty()) {
                 if (connectJob === ownJob) mutableState.value = mutableState.value.copy(
                     message = "Adaptador conectado; ECU sem resposta. Verifique a ignição."
                 )
                 delay(2_500)
-                catalog = sampler.discover()
                 continue
             }
             val snapshot = sampler.readScheduled(catalog, schedule)

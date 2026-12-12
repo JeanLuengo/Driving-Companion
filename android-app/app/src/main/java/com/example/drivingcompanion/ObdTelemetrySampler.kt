@@ -27,9 +27,36 @@ class ObdTelemetrySampler(
 ) {
     private val cachedReadings = mutableMapOf<VehicleSignal, QualifiedReading>()
 
-    suspend fun discover(): Mode01Catalog {
-        val pages = mutableMapOf<Int, Set<Int>>()
+    // Per-connection state. Keep confirmed pages while retrying only the missing extension.
+    private var scheduledCatalog = Mode01Catalog(emptyMap())
+    private var lastDiscoveryMs: Long? = null
+    private var retryMs = 0L
+
+    suspend fun scheduledCatalog(): Mode01Catalog {
+        val previous = scheduledCatalog
+        val last = lastDiscoveryMs
+        if (last != null) {
+            if (retryMs == 0L) return previous
+            val elapsed = elapsedRealtimeMs() - last
+            if (elapsed in 0 until retryMs) return previous
+        }
+        val next = discoverFrom(previous)
+        lastDiscoveryMs = elapsedRealtimeMs()
+        retryMs = when {
+            next.support(0x60) != PidSupport.UNKNOWN -> 0L
+            next.pages.size > previous.pages.size || last == null -> 2_500L
+            else -> (retryMs * 2).coerceAtMost(15_000L)
+        }
+        scheduledCatalog = next
+        return next
+    }
+
+    suspend fun discover(): Mode01Catalog = discoverFrom(Mode01Catalog(emptyMap()))
+
+    private suspend fun discoverFrom(previous: Mode01Catalog): Mode01Catalog {
+        val pages = previous.pages.toMutableMap()
         for (base in listOf(0x00, 0x20, 0x40)) {
+            if (base in pages) continue
             if (base != 0 && base !in pages[base - 0x20].orEmpty()) break
             val command = "01" + base.toString(16).uppercase().padStart(2, '0')
             val supported = ObdMode01.supportedPids(base, client.request(command)) ?: break
