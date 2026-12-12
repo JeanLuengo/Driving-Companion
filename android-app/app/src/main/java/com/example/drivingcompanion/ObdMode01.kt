@@ -19,6 +19,7 @@ object ObdMode01 {
         val prefix = "41" + pid.toString(16).uppercase().padStart(2, '0')
         val matching = lines.filter { it.startsWith(prefix) }
         if (matching.isEmpty()) return if (lines.any { it == "NODATA" }) Mode01Response.NoData else Mode01Response.Invalid
+        if ("NODATA" in lines) return Mode01Response.Invalid
         if (matching.any { it.length != prefix.length + 2 * dataBytes || !it.all(Char::isHexDigit) }) {
             return Mode01Response.Invalid
         }
