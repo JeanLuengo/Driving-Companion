@@ -68,6 +68,28 @@ final class AcquisitionTests: XCTestCase {
         XCTAssertEqual(commands, ["ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "0100"])
     }
 
+    func testSuspendedTransportDoesNotAllowInterleavedCommands() async throws {
+        let transport = PausedTransport()
+        let client = Elm327Client(transport: transport)
+        _ = try await client.initialize()
+        let task = Task {
+            try await client.readSnapshot(simulated: true, elapsedMs: { 0 }, epochMs: { 0 })
+        }
+        await transport.waitForRequest()
+        do {
+            _ = try await client.initialize()
+            XCTFail("Setup cannot interrupt a pending read")
+        } catch Elm327Error.busy {}
+        do {
+            _ = try await client.readSnapshot(simulated: true, elapsedMs: { 0 }, epochMs: { 0 })
+            XCTFail("Overlapping read should fail")
+        } catch Elm327Error.busy {}
+        await transport.resume()
+        let snapshot = try await task.value
+        XCTAssertEqual(snapshot.readings[.rpm], .unavailable(.rpm, .unsupported))
+        _ = try await client.initialize()
+    }
+
     func testConflictingNoDataAndInvalidArguments() {
         XCTAssertNil(ObdMode01.decode(pid: 0x0D, response: "NO DATA\r\n410D00"))
         XCTAssertEqual(ObdMode01.parse(pid: -1, dataBytes: 1, response: ""), .invalid)
@@ -90,5 +112,32 @@ private actor Fixture: ObdCommandTransport {
         if command == cancelAt { withUnsafeCurrentTask { $0?.cancel() } }
         let reply = command == "ATI" ? "ELM327 v1.5" : (replies[command] ?? "OK")
         return "\(command)\r\n\(reply)\r\n>"
+    }
+}
+
+private actor PausedTransport: ObdCommandTransport {
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var reply: CheckedContinuation<String, Never>?
+
+    func exchange(_ command: String) async throws -> String {
+        if command == "ATI" { return "ELM327 v1.5" }
+        guard command == "0100" else { return "OK" }
+        guard reply == nil else { throw Elm327Error.identificationFailed }
+        return await withCheckedContinuation { continuation in
+            reply = continuation
+            waiting?.resume()
+            waiting = nil
+        }
+    }
+
+    func waitForRequest() async {
+        if reply == nil {
+            await withCheckedContinuation { waiting = $0 }
+        }
+    }
+
+    func resume() {
+        reply?.resume(returning: "410000000000")
+        reply = nil
     }
 }
