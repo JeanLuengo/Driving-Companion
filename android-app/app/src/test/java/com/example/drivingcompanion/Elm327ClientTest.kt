@@ -27,6 +27,16 @@ class Elm327ClientTest {
         assertTrue(transport.closed)
     }
 
+    @Test fun `rejects unapproved and compound commands before transport`() = runBlocking {
+        val transport = FakeTransport(emptyMap())
+        val client = Elm327Client(transport)
+        for (command in listOf("", "04", "ATI", "ATSP0", "01FF", "010c", "010C ", "010C\r03", "03\n")) {
+            val failure = runCatching { client.request(command) }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+        }
+        assertTrue(transport.requests.isEmpty())
+    }
+
     @Test fun `adapter rejection stops setup`() = runBlocking {
         val transport = FakeTransport(mapOf("ATI" to "ELM327\r>", "ATE0" to "?\r>"))
         try {
