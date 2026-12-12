@@ -1,4 +1,4 @@
-name: Native checks
+name: Driving Companion checks
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-checks-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  group: driving-companion-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}
   cancel-in-progress: true
 
 jobs:
@@ -31,6 +31,45 @@ jobs:
           swiftc Sources/DrivingCompanionCore/*.swift Smoke/CoreSmoke.swift -o "$RUNNER_TEMP/core-smoke"
           "$RUNNER_TEMP/core-smoke"
 
+  ios-build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - run: swift test
+      - name: Compile core against the iOS Simulator SDK
+        run: |
+          xcodebuild -scheme DrivingCompanionCore -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run the simulated dashboard checks with headless Chrome
+        working-directory: web-preview
+        run: |
+          node --version
+          google-chrome --version
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --retry 5 --retry-connrefused --silent http://127.0.0.1:4173/ -o /dev/null
+          node e2e-check.mjs
+
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -38,6 +77,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5
       - name: Select JDK 17
         run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
       - name: Install Android SDK components
