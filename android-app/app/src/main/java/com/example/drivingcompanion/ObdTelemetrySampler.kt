@@ -22,13 +22,41 @@ data class Mode01Catalog(val pages: Map<Int, Set<Int>>) {
 class ObdTelemetrySampler(
     private val client: Elm327Client,
     private val elapsedRealtimeMs: () -> Long,
-    private val epochMs: () -> Long
+    private val epochMs: () -> Long,
+    private val simulated: Boolean = false
 ) {
     private val cachedReadings = mutableMapOf<VehicleSignal, QualifiedReading>()
 
-    suspend fun discover(): Mode01Catalog {
-        val pages = mutableMapOf<Int, Set<Int>>()
+    // Per-connection state. Keep confirmed pages while retrying only the missing extension.
+    private var scheduledCatalog = Mode01Catalog(emptyMap())
+    private var lastDiscoveryMs: Long? = null
+    private var retryMs = 0L
+
+    suspend fun scheduledCatalog(): Mode01Catalog {
+        val previous = scheduledCatalog
+        val last = lastDiscoveryMs
+        if (last != null) {
+            if (retryMs == 0L) return previous
+            val elapsed = elapsedRealtimeMs() - last
+            if (elapsed in 0 until retryMs) return previous
+        }
+        val next = discoverFrom(previous)
+        lastDiscoveryMs = elapsedRealtimeMs()
+        retryMs = when {
+            next.support(0x60) != PidSupport.UNKNOWN -> 0L
+            next.pages.size > previous.pages.size || last == null -> 2_500L
+            else -> (retryMs * 2).coerceAtMost(15_000L)
+        }
+        scheduledCatalog = next
+        return next
+    }
+
+    suspend fun discover(): Mode01Catalog = discoverFrom(Mode01Catalog(emptyMap()))
+
+    private suspend fun discoverFrom(previous: Mode01Catalog): Mode01Catalog {
+        val pages = previous.pages.toMutableMap()
         for (base in listOf(0x00, 0x20, 0x40)) {
+            if (base in pages) continue
             if (base != 0 && base !in pages[base - 0x20].orEmpty()) break
             val command = "01" + base.toString(16).uppercase().padStart(2, '0')
             val supported = ObdMode01.supportedPids(base, client.request(command)) ?: break
@@ -78,7 +106,8 @@ class ObdTelemetrySampler(
                     is Mode01Response.Data -> {
                         val value = ObdMode01.decode(spec.pid, response)
                         if (value == null) QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.INVALID)
-                        else QualifiedReading.Measured(spec.signal, value, elapsedRealtimeMs(), epochMs(), TelemetrySource.OBD)
+                        else QualifiedReading.Measured(spec.signal, value, elapsedRealtimeMs(), epochMs(),
+                            if (simulated) TelemetrySource.SIMULATOR else TelemetrySource.OBD)
                     }
                     Mode01Response.NoData -> QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.NO_SAMPLE)
                     Mode01Response.Invalid -> QualifiedReading.Unavailable(spec.signal, ReadingUnavailableReason.INVALID)
@@ -95,7 +124,8 @@ class ObdTelemetrySampler(
             val oldest = if (map.observedAtElapsedRealtimeMs <= ambient.observedAtElapsedRealtimeMs) map else ambient
             return QualifiedReading.Measured(
                 VehicleSignal.BOOST_BAR, (map.value - ambient.value) / 100.0,
-                oldest.observedAtElapsedRealtimeMs, oldest.observedAtEpochMs, TelemetrySource.OBD_DERIVED
+                oldest.observedAtElapsedRealtimeMs, oldest.observedAtEpochMs,
+                if (simulated) TelemetrySource.SIMULATOR_DERIVED else TelemetrySource.OBD_DERIVED
             )
         }
         val reasons = listOfNotNull(

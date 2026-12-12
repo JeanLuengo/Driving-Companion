@@ -1,6 +1,21 @@
 # Mapa de execução contra o roadmap
 
-## Resumo
+## Incremento de 2026-12-12
+
+[PR #1](https://github.com/JeanLuengo/Driving-Companion/pull/1) · `chatgpt/ios-obd-signal-parity`, base `69d321b`. O Gradle já declarava 0.1.10-prototype (11). O relato de aparelho abaixo continua referente à versão 0.1.9. [Arquivos, commits, resultados e limitações](IMPLEMENTATION_PROGRESS.md).
+
+| Frente | Implementação na branch | Próximo passo |
+| --- | --- | --- |
+| Swift CP-1/3 | `552660c`, `367826c`, `1e56ae7` · velocidade, nível e ambiente, descoberta e leitura qualificada pontual. 17 testes Swift no Linux, build release e smoke passaram. | Transporte com cancelamento, cadência, app SwiftUI e iPhone. |
+| Android CP-2/3 | `141eff2`, `f21b8be`, `0da23a8` · consultas permitidas, rejeição de resposta contraditória e recuperação de páginas incompletas. | Medir no adaptador após identificação e autorização. |
+| Android CP-4/5 | `c66276b`, `855271d` · proveniência de simulação preservada até os instrumentos, status sem duplicação, API de notificação atualizada. | TalkBack, sessões longas e ciclo de vida em aparelho. |
+| CI CP-0/9 | `6057230`, `39a13ab` · verificações nativas e do painel web simulado. | Manter validação física separada. Distribuição e assinatura pendentes. |
+
+[CI 6057230](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49009748800) · 125 testes Android aprovados por variante (6/7 pulados em demo/real), seis integrações TCP em realDebug aprovadas em execução separada, lint e builds aprovados e APK realRelease sem INTERNET. [CI 39a13ab](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49009967613) · E2E do painel web simulado, testes Swift Linux, verificação do wrapper e repetição da suíte Android com os mesmos resultados aprovados. O job de Xcode migrou da fila macOS 15 para macOS 26. Conferir o resultado no PR antes de assumir compatibilidade com o SDK.
+
+Continuam abertos o áudio digital permitido nas duas plataformas, integração de mídia, fórmulas e privacidade/retenção detalhada. Nenhum checkpoint de hardware foi encerrado.
+
+## Resumo histórico
 
 Atualizado em 2026-10-01 para 0.1.9. As 12 fases documentais estão `draft-reviewed`, não implementadas. Android é um protótipo nativo com telemetria e diagnóstico genérico simulados por USB, espectro digital experimental e melhorias de UI/reconexão. Nenhuma integração física/cross-platform está aceita como concluída. Estado e evidência versionada: [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Decisões de produto: [DECISIONS.md](DECISIONS.md).
 

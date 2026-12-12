@@ -128,7 +128,9 @@ private fun ReadingRows(readings: List<InstrumentReading>) {
             Text(reading.label, Modifier.weight(1f), color = MonitoringMuted, maxLines = 2)
             Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text(reading.displayValue ?: reading.status, fontWeight = FontWeight.Medium, maxLines = 2)
-                Text(reading.status, color = MonitoringMuted, fontSize = 10.sp, maxLines = 2)
+                if (reading.displayValue != null) {
+                    Text(reading.status, color = MonitoringMuted, fontSize = 10.sp, maxLines = 2)
+                }
             }
         }
     }

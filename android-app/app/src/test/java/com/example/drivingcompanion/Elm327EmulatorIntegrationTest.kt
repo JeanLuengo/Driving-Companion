@@ -38,7 +38,7 @@ class Elm327EmulatorIntegrationTest {
                         throw error
                     }
                 }, poll = { client ->
-                    val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L })
+                    val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L }, simulated = true)
                     val catalog = sampler.discover()
                     val snapshot = sampler.readOnce(catalog)
                     assertTrue(snapshot.readings[VehicleSignal.BOOST_BAR] is QualifiedReading.Measured)
@@ -106,7 +106,7 @@ class Elm327EmulatorIntegrationTest {
             val identity = client.initialize()
             assertTrue(identity.reportedVersion.startsWith("ELM327"))
 
-            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L })
+            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L }, simulated = true)
             val catalog = sampler.discover()
             assertFalse("Mode 01 discovery must receive a PID page", catalog.pages.isEmpty())
             assertEquals(PidSupport.SUPPORTED, catalog.support(0x0B))
@@ -121,7 +121,7 @@ class Elm327EmulatorIntegrationTest {
             assertEquals(97.0, ambient.value, 0.001)
             assertEquals((map.value - ambient.value) / 100.0, boost.value, 0.001)
             assertTrue(voltage.value in 14.6..14.8)
-            assertEquals(TelemetrySource.OBD_DERIVED, boost.source)
+            assertEquals(TelemetrySource.SIMULATOR_DERIVED, boost.source)
             assertTrue(snapshot.readings[VehicleSignal.OIL_TEMPERATURE_C] is QualifiedReading.Unavailable)
         } finally {
             client.close()
@@ -140,7 +140,7 @@ class Elm327EmulatorIntegrationTest {
         val client = Elm327Client(LoopbackTransport(socket))
         try {
             client.initialize()
-            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L })
+            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L }, simulated = true)
             val catalog = sampler.discover()
             assertEquals(PidSupport.SUPPORTED, catalog.support(0x0B))
             val mapValues = mutableSetOf<Double>()
@@ -182,7 +182,7 @@ class Elm327EmulatorIntegrationTest {
         try {
             client.initialize()
             var now = 1_000L
-            val sampler = ObdTelemetrySampler(client, { now }, { now })
+            val sampler = ObdTelemetrySampler(client, { now }, { now }, simulated = true)
             val catalog = sampler.discover()
             val schedule = ObdPollingSchedule()
             commands.clear()
@@ -191,7 +191,7 @@ class Elm327EmulatorIntegrationTest {
                 now = 1_000L + tick * 1_000L
                 val snapshot = sampler.readScheduled(catalog, schedule)
                 val boost = snapshot.reading(VehicleSignal.BOOST_BAR, now, 5_000) as QualifiedReading.Measured
-                assertEquals(TelemetrySource.OBD_DERIVED, boost.source)
+                assertEquals(TelemetrySource.SIMULATOR_DERIVED, boost.source)
                 assertTrue(now - boost.observedAtElapsedRealtimeMs in 0..2_000)
                 values += (snapshot.readings[VehicleSignal.MAP_KPA] as QualifiedReading.Measured).value
             }
@@ -217,7 +217,7 @@ class Elm327EmulatorIntegrationTest {
         val client = Elm327Client(LoopbackTransport(socket))
         try {
             client.initialize()
-            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L })
+            val sampler = ObdTelemetrySampler(client, { 1_000L }, { 1_000L }, simulated = true)
             assertTrue(sampler.discover().pages.isEmpty())
             assertTrue(sampler.discover().pages.isEmpty())
         } finally {

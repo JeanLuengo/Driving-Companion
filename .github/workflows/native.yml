@@ -1,0 +1,138 @@
+name: Driving Companion checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: driving-companion-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift test
+      - run: swift build -c release
+      - name: Standalone smoke
+        run: |
+          swiftc Sources/DrivingCompanionCore/*.swift Smoke/CoreSmoke.swift -o "$RUNNER_TEMP/core-smoke"
+          "$RUNNER_TEMP/core-smoke"
+
+  ios-build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - run: swift test
+      - name: Compile core against the iOS Simulator SDK
+        run: |
+          xcodebuild -scheme DrivingCompanionCore -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO build
+
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run the simulated dashboard checks with headless Chrome
+        working-directory: web-preview
+        run: |
+          node --version
+          google-chrome --version
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --retry 5 --retry-connrefused --silent http://127.0.0.1:4173/ -o /dev/null
+          node e2e-check.mjs
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - name: Select JDK 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Install Android SDK components
+        run: |
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$manager" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Verify Android variants
+        run: ./scripts/verify-android.sh
+      - working-directory: android-app
+        run: ./gradlew assembleRealRelease --console=plain
+      - name: Verify release has no network permission
+        working-directory: android-app
+        run: |
+          permissions=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions app/build/outputs/apk/real/release/*.apk)
+          if grep -q 'android.permission.INTERNET' <<< "$permissions"; then
+            echo "::error::Unexpected INTERNET permission in realRelease"
+            exit 1
+          fi
+      - name: Report JUnit results by variant
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          for variant in sorted(pathlib.Path("android-app/app/build/test-results").glob("test*")):
+              suites = [ET.parse(p).getroot() for p in variant.glob("TEST-*.xml")]
+              print(variant.name, {k: sum(int(s.get(k, 0)) for s in suites)
+                                   for k in ("tests", "failures", "errors", "skipped")})
+          PY
+      - name: Run isolated ELM327 TCP integration tests
+        working-directory: android-app
+        env:
+          ELM327_EMULATOR_PORT: '35002'
+          ELM327_EMULATOR_ENGINEOFF_PORT: '35001'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/elm"
+          py="$RUNNER_TEMP/elm/bin/python"
+          "$py" -m pip install "git+https://github.com/Ircama/ELM327-emulator.git@dd3b1d2b19368875830ea8c86cea070040c26caf"
+          "$py" -m elm -n 35002 -i 127.0.0.1 -s car -b "$RUNNER_TEMP/car.log" < <(sleep 600) &
+          car_pid=$!
+          "$py" -m elm -n 35001 -i 127.0.0.1 -s engineoff -b "$RUNNER_TEMP/off.log" < <(sleep 600) &
+          off_pid=$!
+          trap 'kill "$car_pid" "$off_pid" || true' EXIT
+          for port in 35001 35002; do
+            for attempt in {1..20}; do
+              if ss -ltn | grep -q "127.0.0.1:$port "; then break; fi
+              sleep 1
+            done
+            ss -ltn | grep "127.0.0.1:$port "
+          done
+          ./gradlew :app:testRealDebugUnitTest --tests '*.Elm327EmulatorIntegrationTest' --rerun --console=plain
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          result, = pathlib.Path("app/build/test-results/testRealDebugUnitTest").glob("*Elm327EmulatorIntegrationTest.xml")
+          suite = ET.parse(result).getroot()
+          print("TCP integration", suite.attrib)
+          if int(suite.get("tests")) < 6 or int(suite.get("skipped")):
+              raise SystemExit("Missing emulator coverage")
+          PY

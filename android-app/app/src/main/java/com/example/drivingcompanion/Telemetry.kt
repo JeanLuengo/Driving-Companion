@@ -13,7 +13,7 @@ enum class VehicleSignal(val unit: String) {
     BAROMETRIC_PRESSURE_KPA("kPa")
 }
 
-enum class TelemetrySource { OBD, OBD_DERIVED, DEMO }
+enum class TelemetrySource { OBD, OBD_DERIVED, DEMO, SIMULATOR, SIMULATOR_DERIVED }
 
 enum class ReadingUnavailableReason {
     NO_SAMPLE, UNSUPPORTED, PERMISSION_DENIED, DISCONNECTED, INVALID, ERROR

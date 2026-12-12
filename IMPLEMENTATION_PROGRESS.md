@@ -1,5 +1,32 @@
 # Implementation progress
 
+## 2026-12-12 · [PR #1](https://github.com/JeanLuengo/Driving-Companion/pull/1)
+
+Branch `chatgpt/ios-obd-signal-parity` originally matched main at `69d321b` (no unique commits). Android source declares 0.1.10-prototype, versionCode 11. No device install in this cycle. The previous device report below is historical.
+
+- CP-1/3 Swift · `552660c`, `367826c`, `1e56ae7`. In ios-app: Telemetry.swift, ObdMode01.swift, Elm327Client.swift, CoreSmoke.swift, ObdMode01Tests.swift and AcquisitionTests.swift. All 256 byte values exercised for speed, fuel level and ambient temperature. One-shot acquisition reads only advertised PIDs after setup. Tests cover CRLF echo, missing pages, quality, age, cancellation and overlapping calls. No physical transport, continuous scheduler, derived boost or app target yet.
+- CP-2/3 Android · `141eff2`, `f21b8be`, `0da23a8`. Elm327Client, ObdMode01, ObdTelemetrySampler, AndroidObdConnectionController and corresponding JVM tests. Exact read allowlist after fixed setup, contradictory NO DATA rejected, interrupted discovery retried with confirmed pages retained per connection. Provisional 2.5–15 s retry policy, no physical cadence measurement.
+- CP-3/5 Android · `c66276b`. Controller, sampler, Telemetry, HomeState, PerformanceState, MonitoringScreens, ObdTelemetrySamplerTest, Elm327EmulatorIntegrationTest and LocalObdSimulatorGatewayIntegrationTest. Preserve explicit simulator and simulator-derived sources, including cache and BOOST. Unavailable values no longer repeat the same status twice. CP-4 · `855271d` migrates ObdForegroundService notification action to Icon. No new lifecycle evidence.
+- CP-0/9 · `042f299`, `41530bf`, `2b7a178`, `9db63fb`, `6057230`, `39a13ab`. Executable android-app/gradlew and scripts/verify-android.sh. [.github/workflows/native.yml](.github/workflows/native.yml) runs on PRs to main and pushes to main with read-only contents. Runbooks updated in MANUTENCAO.md and both native README files.
+
+### Evidence
+
+Work shell unavailable. Validation performed on GitHub-hosted CI. [Intermediate 9db63fb](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49006950986) passed Android builds/lint and 122 tests per variant plus 11 Swift tests. Earlier runs encountered an SDK path/package error and plugin resolution failure. SDK 37.0 and the same pinned Compose plugin resolved on a clean rerun.
+
+[39a13ab](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49009967613) · Swift 6.4.3 Linux: 17 XCTest cases passed, release build and smoke passed. Node 22.23.5 / Chrome 158 passed the 27 assertions in web-preview/e2e-check.mjs (simulated Performance dashboard only).
+
+[6057230](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49009748800/job/150745764571) · Android demoDebug 131 total / 125 passed / 6 opt-in skipped, realDebug 132 / 125 / 7, zero failures or errors. Both debug builds/lint and unsigned realRelease passed. APK permission check found no INTERNET. Separate realDebug loopback invocation passed all six emulator tests (handshake, 20 samples, scheduled polling, reconnect after socket loss, engine off and read-only diagnostics). The phone-only port 35000 test was not run.
+
+The [Android rerun at 39a13ab](https://github.com/JeanLuengo/Driving-Companion/actions/runs/49009967613/job/150746476155) passed wrapper validation, repeated those same JUnit totals, both debug builds/lint, realRelease permission check and all six TCP cases. The macOS 15 runner remained queued at handoff to macOS 26. Check the PR's ios-build job for SwiftPM and generic simulator SDK compilation. A compile against that SDK does not run an app in Simulator.
+
+### Next eligible work
+
+- Extend Swift fixture coverage to reconnect and interrupted exchanges, then design a cancellable physical transport once BLE services or MFi protocol and a reference iPhone are identified. Use a fresh client per connection.
+- Validate partial discovery under real transport loss, foreground cancellation, accessibility and prolonged usage. CP-2/2B require separately authorized physical tests. No phone, adapter, car, Spotify access or persisted real data used here.
+- CP-0A/6 remain gated by permitted digital audio and platform evidence. CP-7/8 still need approved inputs/formulas and OPEN-013–015/019. No release, signing or merge.
+
+## Historical device record
+
 Updated: 2026-10-01, 16:57 America/Sao_Paulo. Android `0.1.9-prototype` (versionCode 10) is installed on the POCO; final installed/local SHA-256 match (`1240bae3…0912b38`). Home layout/digit fit, supplemental Performance BOOST, useful Health/Economy screens and explicit confirmation before external-navigation handoff are implemented. Bounded OBD reconnection is wired into the runtime, including closed-socket transport classification. Current XML: real 118 cases/117 passed/1 reserved-port skip, demo 117/117 passed, no failures/errors. Both debug variants pass build/lint; realRelease builds without INTERNET (eight lint warnings remain, primarily versions/icon/KTX; no lint error). Device validation is recorded by version, not inferred from build success. Same main emulator PID 9895 and ADB reverse reserved for POCO; never connect physical OBDII. Full-speed work is authorized; earlier 10%-reserve/budget instruction in historical entries is no longer active. This is partial native/simulated-protocol progress, not roadmap completion. Current evidence: `evidence/2026-10-01/UI_AND_RECONNECTION_VALIDATION.md`; 0.1.6 evidence remains historical in `DIAGNOSTICS_AND_MOTION_VALIDATION.md`.
 
 ## Current increment

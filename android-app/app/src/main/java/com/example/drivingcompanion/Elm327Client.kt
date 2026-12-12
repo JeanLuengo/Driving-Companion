@@ -22,7 +22,19 @@ class Elm327Client(private val transport: ObdCommandTransport) : Closeable {
         return Elm327Identity(identity)
     }
 
-    suspend fun request(command: String): String = Elm327Response.clean(command, transport.exchange(command))
+    /** Setup stays in initialize(). Never forward arbitrary strings, even to a simulator. */
+    suspend fun request(command: String): String {
+        require(command in readCommands) { "Consulta OBD não permitida" }
+        return Elm327Response.clean(command, transport.exchange(command))
+    }
+
+    private companion object {
+        val readCommands = setOf(
+            "0100", "0120", "0140", // support pages
+            "0105", "010B", "010C", "010D", "012F", "0133", "0142", "0146", "015C",
+            "0101", "ATDPN", "03" // on-demand diagnostics
+        )
+    }
 
     override fun close() = transport.close()
 }

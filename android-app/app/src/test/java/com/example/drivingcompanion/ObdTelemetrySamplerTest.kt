@@ -16,6 +16,74 @@ class ObdTelemetrySamplerTest {
         override fun close() = Unit
     }
 
+    @Test fun `simulator provenance survives derivation caching and presentation`() = runBlocking {
+        val transport = FakeTransport(mapOf("010B" to "410B78", "0133" to "413364"))
+        val catalog = Mode01Catalog(mapOf(0 to setOf(0x0B, 0x20), 0x20 to setOf(0x33)))
+        val sampler = ObdTelemetrySampler(Elm327Client(transport), { 1L }, { 2L }, simulated = true)
+        val schedule = ObdPollingSchedule()
+        val once = sampler.readOnce(catalog)
+        val first = sampler.readScheduled(catalog, schedule)
+        val cached = sampler.readScheduled(catalog, schedule)
+        assertEquals(4, transport.commands.size)
+        for (snapshot in listOf(once, first, cached)) {
+            val map = snapshot.readings[VehicleSignal.MAP_KPA] as QualifiedReading.Measured
+            assertEquals(TelemetrySource.SIMULATOR, map.source)
+            val boost = snapshot.readings[VehicleSignal.BOOST_BAR] as QualifiedReading.Measured
+            assertEquals(TelemetrySource.SIMULATOR_DERIVED, boost.source)
+            val home = HomeState.fromTelemetry(snapshot, 1, 0, Capability.Unavailable,
+                Capability.Unavailable, MediaState(null, null))
+            assertEquals("Calculado via simulador", home.gauges.first().status)
+            assertEquals("Calculado via simulador", PerformanceState.fromTelemetry(snapshot, 1, 0).boost.status)
+            assertEquals("Leitura antiga", PerformanceState.fromTelemetry(snapshot, 2, 0).boost.status)
+        }
+    }
+
+    @Test fun `failed extension retries with backoff without replaying confirmed pages`() = runBlocking {
+        var now = 0L
+        val responses = mutableMapOf("0100" to "410000080001", "010D" to "410D00", "0120" to "NO DATA")
+        val transport = FakeTransport(responses)
+        val sampler = ObdTelemetrySampler(Elm327Client(transport), { now }, { now }, simulated = true)
+        val schedule = ObdPollingSchedule()
+        val partial = sampler.scheduledCatalog()
+        assertEquals(PidSupport.UNKNOWN, partial.support(0x2F))
+        val first = sampler.readScheduled(partial, schedule)
+        assertTrue(first.readings[VehicleSignal.SPEED_KMH] is QualifiedReading.Measured)
+        now = 2_499
+        assertEquals(partial, sampler.scheduledCatalog())
+        now = 2_500
+        assertEquals(partial, sampler.scheduledCatalog())
+        responses["0120"] = "412000020000"
+        responses["012F"] = "412F80"
+        now = 7_499
+        assertEquals(partial, sampler.scheduledCatalog())
+        now = 7_500
+        val recovered = sampler.scheduledCatalog()
+        assertEquals(PidSupport.SUPPORTED, recovered.support(0x2F))
+        assertEquals(PidSupport.UNSUPPORTED, recovered.support(0x46))
+        val snapshot = sampler.readScheduled(recovered, schedule)
+        assertTrue(snapshot.readings[VehicleSignal.FUEL_LEVEL_PERCENT] is QualifiedReading.Measured)
+        now = 60_000
+        assertEquals(recovered, sampler.scheduledCatalog())
+        assertEquals(listOf("0100", "0120", "010D", "0120", "0120", "010D", "012F"), transport.commands)
+    }
+
+    @Test fun `empty discovery saturates retry delay and can still recover`() = runBlocking {
+        var now = 0L
+        val responses = mutableMapOf("0100" to "NO DATA")
+        val transport = FakeTransport(responses)
+        val sampler = ObdTelemetrySampler(Elm327Client(transport), { now }, { now }, simulated = true)
+        for (tick in listOf(0L, 2_500L, 7_500L, 17_500L)) {
+            now = tick
+            assertTrue(sampler.scheduledCatalog().pages.isEmpty())
+        }
+        responses["0100"] = "410000000000"
+        now = 32_499L
+        assertTrue(sampler.scheduledCatalog().pages.isEmpty())
+        now = 32_500L
+        assertEquals(PidSupport.UNSUPPORTED, sampler.scheduledCatalog().support(0x0D))
+        assertEquals(List(5) { "0100" }, transport.commands)
+    }
+
     @Test fun `discovers extension pages and samples only supported PIDs`() = runBlocking {
         val transport = FakeTransport(mapOf(
             "0100" to "410008300001", // 05, 0B, 0C, 20

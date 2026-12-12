@@ -69,6 +69,8 @@ data class HomeState(
                 String.format(Locale.getDefault(), "%.${decimals}f %s", reading.value, signal.unit),
                 when (reading.source) {
                     TelemetrySource.DEMO -> "Simulado"
+                    TelemetrySource.SIMULATOR -> "Simulador OBD"
+                    TelemetrySource.SIMULATOR_DERIVED -> "Calculado via simulador"
                     TelemetrySource.OBD_DERIVED -> "Calculado via OBD"
                     TelemetrySource.OBD -> if (signal == VehicleSignal.BATTERY_VOLTAGE_V) "Tensão ECU via OBD" else "OBD-II"
                 }

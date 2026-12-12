@@ -1,6 +1,6 @@
 # Driving Companion — protótipo Android
 
-Esqueleto reversível da primeira fatia proposta em `ImplementationReadiness.md`: Compose, Home e estados simulados. Não há Bluetooth, OBD, mídia real, persistência ou engines.
+O módulo Kotlin/Compose tem variantes `demo` e `real`. O build real é experimental. Inclui seleção de adaptador Bluetooth Classic, serviço em primeiro plano, telemetria Mode 01, diagnóstico somente leitura e FFT digital opt-in da mixagem de saída. A simulação TCP local é exclusiva de debug. O layout é salvo, sem histórico persistente de telemetria. Não há integração completa de player nem validação em veículo.
 
 ## Parâmetros provisórios
 
@@ -8,6 +8,6 @@ Esqueleto reversível da primeira fatia proposta em `ImplementationReadiness.md`
 
 ## Ambiente
 
-JDK 17: `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`. Android SDK Platform 37.0, Build Tools 36.0.0 e Platform Tools foram instalados em `/opt/homebrew/share/android-commandlinetools`.
+Na raiz do repositório, configure `JAVA_HOME` para o JDK 17, `ANDROID_HOME` para um SDK com `platforms;android-37.0` e `build-tools;36.0.0`, e rode `./scripts/verify-android.sh`. Para o APK de release sem assinatura, use `./gradlew assembleRealRelease` neste diretório.
 
-Execute com `JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home ./gradlew test`.
+As integrações TCP são opt-in. Veja [roteiro de emulação](../OBD_EMULATOR_VALIDATION.md) e [manutenção](../MANUTENCAO.md). O resultado por revisão está em [progresso](../IMPLEMENTATION_PROGRESS.md).

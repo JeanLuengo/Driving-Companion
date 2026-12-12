@@ -47,6 +47,11 @@ class ObdMode01Test {
         assertEquals(Mode01Response.Data(listOf(0x1A, 0xF8)), ObdMode01.parse(0x0C, 2, "410C1AF8\n410C1AF8"))
     }
 
+    @Test fun `rejects contradictory absence and data for samples and discovery`() {
+        assertNull(ObdMode01.decode(0x0D, "NO DATA\r\n410D00"))
+        assertNull(ObdMode01.supportedPids(0, "410000000000\nNO DATA"))
+    }
+
     @Test fun `support bitmap maps bits in PID order`() {
         assertEquals(setOf(1, 8, 32), ObdMode01.supportedPids(0, "410081000001"))
         assertNull(ObdMode01.supportedPids(0x20, "NO DATA"))
