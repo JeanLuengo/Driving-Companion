@@ -45,6 +45,18 @@ jobs:
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$manager" --list | grep -E 'platforms;android-37|build-tools;36\.0\.0'
           "$manager" "platforms;android-37.0" "build-tools;36.0.0"
-      - run: ./scripts/verify-android.sh
+      - name: Verify Android variants
+        working-directory: android-app
+        run: ./gradlew test assembleDemoDebug assembleRealDebug lintDemoDebug lintRealDebug --console=plain --info
+      - name: Report JUnit results by variant
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          for variant in sorted(pathlib.Path("android-app/app/build/test-results").glob("test*")):
+              suites = [ET.parse(p).getroot() for p in variant.glob("TEST-*.xml")]
+              print(variant.name, {k: sum(int(s.get(k, 0)) for s in suites)
+                                   for k in ("tests", "failures", "errors", "skipped")})
+          PY
       - working-directory: android-app
         run: ./gradlew assembleRealRelease --console=plain
